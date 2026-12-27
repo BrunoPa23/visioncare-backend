@@ -50,7 +50,7 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Configuration
                 refreshToken.HasKey(rt => rt.Id);
 
                 refreshToken.HasOne(rt => rt.AuthUser)
-                    .WithMany()
+                    .WithMany(u => u.RefreshTokens)
                     .HasForeignKey(rt => rt.UserId)
                     .OnDelete(DeleteBehavior.Cascade);
             });

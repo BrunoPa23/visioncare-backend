@@ -150,9 +150,6 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid?>("AuthUserId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<DateTime>("ExpiryDate")
                         .HasColumnType("datetime2");
 
@@ -170,8 +167,6 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("AuthUserId");
 
                     b.HasIndex("UserId");
 
@@ -191,12 +186,8 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Migrations
 
             modelBuilder.Entity("VisionCareCore.User.Domain.Model.Aggregates.AuthUserRefreshToken", b =>
                 {
-                    b.HasOne("VisionCareCore.User.Domain.Model.Aggregates.AuthUser", null)
-                        .WithMany("RefreshTokens")
-                        .HasForeignKey("AuthUserId");
-
                     b.HasOne("VisionCareCore.User.Domain.Model.Aggregates.AuthUser", "AuthUser")
-                        .WithMany()
+                        .WithMany("RefreshTokens")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

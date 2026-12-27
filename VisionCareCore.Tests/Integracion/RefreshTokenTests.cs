@@ -165,6 +165,21 @@ public class RefreshTokenTests(VisionCareApiFactory factory) : IClassFixture<Vis
         Assert.Equal(64, guardado.Token.Length);
     }
 
+    [Fact]
+    public async Task ElUsuario_CargaSusRefreshTokensPorLaRelacion()
+    {
+        var usuario = await SesionDePrueba.RegistrarAsync(factory);
+        await usuario.IniciarSesionAsync();
+        await usuario.IniciarSesionAsync();
+
+        using var scope = factory.Services.CreateScope();
+        var cuenta = await scope.ServiceProvider.GetRequiredService<AppDbContext>().AuthUsers
+            .Include(u => u.RefreshTokens)
+            .SingleAsync(u => u.Email == usuario.Email);
+
+        Assert.Equal(2, cuenta.RefreshTokens.Count);
+    }
+
     private static IQueryable<AuthUserRefreshToken> TokensDe(IServiceScope scope, SesionDePrueba usuario) =>
         scope.ServiceProvider.GetRequiredService<AppDbContext>().AuthUsersRefreshTokens
             .Where(rt => rt.AuthUser.Email == usuario.Email);

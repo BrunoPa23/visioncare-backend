@@ -17,13 +17,6 @@ public class AuthUserRepository(AppDbContext context) : BaseRepository<AuthUser>
             .FirstOrDefaultAsync(user => user.Email.Equals(email));
     }
 
-    public async Task<AuthUser?> FindByRefreshTokenAsync(string refreshToken)
-    {
-        return await Context.AuthUsers
-            .Include(u => u.RefreshTokens)
-            .FirstOrDefaultAsync(u => u.RefreshTokens.Any(rt => rt.Token == refreshToken && rt.ExpiryDate > DateTime.UtcNow));
-    }
-
     public bool ExistsByEmail(string email)
     {
         return Context.Set<AuthUser>().Any(user => user.Email.Equals(email));
