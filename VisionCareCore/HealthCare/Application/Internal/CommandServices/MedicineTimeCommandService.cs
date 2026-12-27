@@ -37,7 +37,7 @@ namespace VisionCareCore.HealthCare.Application.Internal.CommandServices
 
             foreach (var item in command.MedicineTimes)
             {
-                await _repository.AddSync(NewMedicineTime(command.MedicineId, item));
+                await _repository.AddAsync(NewMedicineTime(command.MedicineId, item));
             }
 
             await _unitOfWork.CompleteAsync();

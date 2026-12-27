@@ -5,6 +5,7 @@ using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using VisionCareCore.Shared.Domain.Repositories;
 using VisionCareCore.User.Application.Internal.OutboundServices;
 using VisionCareCore.User.Domain.Model.Aggregates;
 using VisionCareCore.User.Domain.Repositories;
@@ -17,16 +18,19 @@ namespace VisionCareCore.User.Infrastructure.Tokens.JWT.Services
     {
         private readonly TokenSettings _tokenSettings;
         private readonly IAuthUserRefreshTokenRepository _refreshTokenRepository;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly ILogger<TokenService> _logger;
 
         public TokenService(
             IOptions<TokenSettings> tokenSettings,
             IAuthUserRefreshTokenRepository refreshTokenRepository,
+            IUnitOfWork unitOfWork,
             ILogger<TokenService> logger
             ) 
         {
             _tokenSettings = tokenSettings?.Value ?? throw new ArgumentNullException(nameof(tokenSettings));
             _refreshTokenRepository = refreshTokenRepository ?? throw new ArgumentNullException(nameof(refreshTokenRepository));
+            _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
             _logger = logger;
         }
 
@@ -166,6 +170,7 @@ namespace VisionCareCore.User.Infrastructure.Tokens.JWT.Services
         {
             await _refreshTokenRepository.DeleteExpiredAsync(userId);
             await _refreshTokenRepository.AddAsync(NewRefreshToken(userId, refreshToken));
+            await _unitOfWork.CompleteAsync();
         }
 
         /// <summary>
@@ -177,7 +182,11 @@ namespace VisionCareCore.User.Infrastructure.Tokens.JWT.Services
                        ?? throw new InvalidOperationException("El refresh token a rotar no existe");
 
             await _refreshTokenRepository.DeleteExpiredAsync(used.UserId);
-            await _refreshTokenRepository.ReplaceAsync(used, NewRefreshToken(used.UserId, newRefreshToken));
+
+            // Se conserva la primera fecha para que el margen de reintento no se extienda
+            used.RotatedAt ??= DateTime.UtcNow;
+            await _refreshTokenRepository.AddAsync(NewRefreshToken(used.UserId, newRefreshToken));
+            await _unitOfWork.CompleteAsync();
         }
 
         private AuthUserRefreshToken NewRefreshToken(Guid userId, string refreshToken) => new()
@@ -196,7 +205,8 @@ namespace VisionCareCore.User.Infrastructure.Tokens.JWT.Services
 
             if (existingToken != null)
             {
-                await _refreshTokenRepository.RevokeAsync(existingToken);
+                existingToken.IsRevoked = true;
+                await _unitOfWork.CompleteAsync();
             }
         }
     }

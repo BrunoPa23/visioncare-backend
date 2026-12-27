@@ -60,7 +60,7 @@ public class MedicineTimeCommandServiceTests
         ]));
 
         _repositorio.Received(1).Remove(anterior);
-        await _repositorio.Received(2).AddSync(Arg.Is<MedicineTime>(t => t.MedicineId == medicineId));
+        await _repositorio.Received(2).AddAsync(Arg.Is<MedicineTime>(t => t.MedicineId == medicineId));
         await _unitOfWork.Received(1).CompleteAsync();
     }
 
