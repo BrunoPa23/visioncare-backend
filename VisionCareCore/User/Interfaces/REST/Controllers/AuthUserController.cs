@@ -1,9 +1,6 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Net.Mime;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using VisionCareCore.User.Domain.Model.Aggregates;
 using VisionCareCore.User.Domain.Model.Queries;
 using VisionCareCore.User.Domain.Services;
 using VisionCareCore.Shared.Infrastructure.Interfaces.ASP.Extensions;
@@ -16,9 +13,7 @@ namespace VisionCareCore.User.Interfaces.REST.Controllers;
 [Route("vc/v1/[controller]")]
 [Produces(MediaTypeNames.Application.Json)]
 public class AuthUserController(
-    IAuthUserQueryService authUserQueryService,
-    IAuthUserCommandService userCommandService,
-    ILogger<AuthUserController> logger) : ControllerBase
+    IAuthUserQueryService authUserQueryService) : ControllerBase
 {
     /**
      * <summary>
@@ -47,23 +42,12 @@ public class AuthUserController(
     [HttpGet("me")]
     public async Task<IActionResult> GetAuthenticatedUser()
     {
-        if (!HttpContext.User.Identity.IsAuthenticated)
-        {
-            logger.LogWarning("Consulta de perfil sin usuario autenticado");
-            return Unauthorized(new { message = "Usuario no autenticado" });
-        }
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized(new { message = "No se encontró el ID del usuario" });
 
-        logger.LogDebug("Usuario autenticado consultando su perfil");
-
-        var userIdClaim = HttpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? 
-                          HttpContext.User.FindFirst("sub")?.Value;  
-        if (string.IsNullOrEmpty(userIdClaim))
-        {
-            return Unauthorized(new { message = "No se encontró el ID del usuario" });
-        }
-
-        var userId = Guid.Parse(userIdClaim);
-        var user = await authUserQueryService.Handle(new GetAuthUserByIdQuery(userId));
+        // El JWT puede seguir vigente aunque la cuenta ya no exista
+        var user = await authUserQueryService.Handle(new GetAuthUserByIdQuery(userId.Value));
+        if (user is null) return NotFound(new { message = "Usuario no encontrado" });
 
         return Ok(new
         {

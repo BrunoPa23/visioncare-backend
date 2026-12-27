@@ -9,7 +9,11 @@ public class ConfiguracionTests
     [InlineData("AzureVision:Endpoint", "")]
     [InlineData("AzureVision:Endpoint", "no-es-una-url")]
     [InlineData("OpenAI:ApiKey", "")]
-    public void Arranque_ConfiguracionExternaInvalida_NoArrancaLaApi(string clave, string valor)
+    [InlineData("TokenSettings:Secret", "")]
+    [InlineData("TokenSettings:Secret", "31-caracteres-no-son-suficiente")]
+    [InlineData("TokenSettings:Issuer", "")]
+    [InlineData("TokenSettings:RefreshTokenDays", "0")]
+    public void Arranque_ConfiguracionInvalida_NoArrancaLaApi(string clave, string valor)
     {
         using var factory = new VisionCareApiFactory().WithWebHostBuilder(b => b.UseSetting(clave, valor));
 

@@ -13,7 +13,7 @@ VisionCare ayuda a las personas a gestionar sus medicamentos: reconoce el texto 
 - Reconocimiento de texto en fotos de medicamentos con Azure AI Vision (OCR)
 - Interpretacion del texto reconocido con un asistente de OpenAI
 - Gestion de medicamentos por usuario y de sus horarios de toma
-- Rate limiting en escaneo, asistente e inicio de sesion (429 con ProblemDetails)
+- Rate limiting en escaneo, asistente, inicio de sesion, registro y renovacion (429 con ProblemDetails)
 - Health check en `/health` con verificacion de la base de datos
 - Esquema versionado con migraciones de EF Core
 - Arranque completo (API y SQL Server) con docker-compose
@@ -113,7 +113,9 @@ flowchart TB
 | DELETE | /api/medicine-time/{id} | Elimina un horario |
 | GET | /health | Estado de la API y de la base de datos |
 
-Todos los endpoints requieren un JWT valido, enviado en el header `Authorization: Bearer <token>` o en la cookie `AuthToken`, excepto `sign-up`, `sign-in`, `refresh-token` y `/health`. Sin token la API responde 401.
+Todos los endpoints requieren un JWT valido, enviado en el header `Authorization: Bearer <token>` o en la cookie `AuthToken`, excepto `sign-up`, `sign-in`, `refresh-token`, `sign-out` y `/health`. Sin token la API responde 401.
+
+Si los datos enviados no son validos la respuesta es 400 con ProblemDetails: `detail` trae el primer motivo y `errors` todos, por campo.
 
 Los errores no controlados responden 500 con un cuerpo ProblemDetails (`application/problem+json`) que solo incluye un titulo generico y el `traceId`; el detalle de la excepcion queda en el log del servidor. Al superar un limite de peticiones la respuesta es 429, tambien con ProblemDetails (ver [Rate limiting](#rate-limiting)).
 
@@ -155,7 +157,15 @@ dotnet user-secrets set "TokenSettings:Secret" "<clave de al menos 32 caracteres
 
 La API valida estas claves al arrancar: si falta alguna o el endpoint no es una URL valida, no inicia y muestra que valor falta.
 
-3. Ajusta los origenes permitidos de CORS en `appsettings.json` (seccion `Cors:OrigenesPermitidos`). En el mismo archivo, `TokenSettings:Issuer` y `TokenSettings:Audience` definen el emisor y la audiencia que la API firma y exige en cada JWT.
+3. Ajusta los origenes permitidos de CORS en `appsettings.json` (seccion `Cors:OrigenesPermitidos`). En el mismo archivo, `TokenSettings:Issuer` y `TokenSettings:Audience` definen el emisor y la audiencia que la API firma y exige en cada JWT, y estas claves definen cuanto duran los tokens:
+
+| Clave | Por defecto | Uso |
+|---|---|---|
+| TokenSettings:AccessTokenMinutes | 30 | Vigencia del JWT |
+| TokenSettings:RefreshTokenDays | 30 | Vigencia del refresh token; se renueva en cada uso |
+| TokenSettings:RefreshTokenGraceSeconds | 30 | Margen para reintentar con un refresh token ya usado; pasado ese tiempo se revocan todas las sesiones del usuario |
+
+Si `TokenSettings:Secret` tiene menos de 32 bytes la API no arranca.
 
 4. Ejecuta la API y abre Swagger en la URL que muestra la consola. En `Development` la API aplica las migraciones pendientes al arrancar (ver [Migraciones](#migraciones-de-base-de-datos)):
 
@@ -207,6 +217,8 @@ La API usa el middleware nativo de ASP.NET Core con ventana fija y sin cola:
 | vision | `vision/scan`, `vision/recognize-image` | usuario autenticado | 10 por minuto |
 | gpt | `gpt/test`, `gpt/test-connection` | usuario autenticado | 20 por minuto |
 | sign-in | `authentication/sign-in` | IP | 5 por minuto |
+| sign-up | `authentication/sign-up` | IP | 5 por minuto |
+| refresh-token | `authentication/refresh-token` | IP | 30 por minuto |
 
 Al superar el limite la API responde 429 con ProblemDetails y la cabecera `Retry-After`. Los limites se cambian en la seccion `RateLimiting` de `appsettings.json` o con variables como `RateLimiting__SignIn__PermitLimit` y `RateLimiting__SignIn__WindowSeconds`; si un valor es 0 o negativo la API no arranca. Detras de un proxy hay que configurar `ForwardedHeaders` para que la IP sea la del cliente.
 
@@ -223,6 +235,8 @@ dotnet ef database update --project VisionCareCore
 - En `Development` la API aplica las migraciones pendientes al arrancar.
 - En otros entornos solo lo hace si `Database:AplicarMigraciones` es `true` (variable `Database__AplicarMigraciones`); si no, se aplican aparte con `dotnet ef database update` o con un script generado por `dotnet ef migrations script --idempotent`.
 - Una base creada antes con `EnsureCreated` no tiene la tabla `__EFMigrationsHistory`: hay que recrearla o registrar a mano la migracion `Inicial` en esa tabla.
+- `IndicesYLongitudes` agrega la clave foranea de `Medicines` a `AuthUsers`: si hay medicamentos de un usuario que no existe, la migracion falla sin cambiar nada y hay que corregir esas filas antes de repetirla.
+- `FechaDeVencimiento` convierte a fecha el texto que guardaba `Medicines.ExpirationDate` (`10/05/2027`, `12/2027`, `2027-05-10`); los textos que no son una fecha quedan en `NULL`.
 - Los tests de integracion usan SQLite en memoria y crean el esquema desde el modelo, sin migraciones.
 
 ## Tests

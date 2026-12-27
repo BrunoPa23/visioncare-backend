@@ -11,7 +11,7 @@ namespace VisionCareCore.HealthCare.Domain.Model.Aggregates
         public string? Warnings { get; private set; }
         public string? Instruccions { get; private set; } 
         public bool IsDeleted { get; private set; }
-        public string? ExpirationDate { get; set; } 
+        public DateOnly? ExpirationDate { get; private set; }
 
         public Guid UserId { get; private set; }
 
@@ -26,7 +26,7 @@ namespace VisionCareCore.HealthCare.Domain.Model.Aggregates
             string warnings,
             Guid userId,
             string? instruccions,
-            string? expirationDate)
+            DateOnly? expirationDate)
         {
             Id = Guid.NewGuid();
             Nombre = nombre;

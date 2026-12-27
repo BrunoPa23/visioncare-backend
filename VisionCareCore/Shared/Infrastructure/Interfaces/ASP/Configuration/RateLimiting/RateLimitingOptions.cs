@@ -17,6 +17,12 @@ public class RateLimitingOptions
 
     // Inicio de sesion por IP, para frenar ataques de fuerza bruta
     [Required] public LimiteVentana SignIn { get; set; } = new() { PermitLimit = 5, WindowSeconds = 60 };
+
+    // Registro por IP, para frenar la creacion masiva de cuentas
+    [Required] public LimiteVentana SignUp { get; set; } = new() { PermitLimit = 5, WindowSeconds = 60 };
+
+    // Renovacion por IP; mas alto porque varios telefonos pueden compartir la misma red
+    [Required] public LimiteVentana RefreshToken { get; set; } = new() { PermitLimit = 30, WindowSeconds = 60 };
 }
 
 public class LimiteVentana

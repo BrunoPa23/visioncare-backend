@@ -17,7 +17,7 @@ public static class ClienteAutenticado
         const string password = "Clave123!";
 
         var registro = await cliente.PostAsJsonAsync("/vc/v1/authentication/sign-up",
-            new { email, password, name = "Usuario", lastName = "Prueba", visualImpairment = "Leve" });
+            new { email, password, name = "Usuario", lastName = "Prueba", birthday = "1960-05-01", visualImpairment = "Leve" });
         registro.EnsureSuccessStatusCode();
 
         var login = await cliente.PostAsJsonAsync("/vc/v1/authentication/sign-in", new { email, password });

@@ -1,7 +1,7 @@
-using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerUI;
@@ -36,38 +36,35 @@ using VisionCareCore.Vision.Infrastructure.ExternalAPIs.Azure;
 var builder = WebApplication.CreateBuilder(args);
 
 
+// Sin un secreto de al menos 32 bytes la API no arranca, en lugar de fallar en el primer inicio de sesion
+builder.Services.AddOptions<TokenSettings>()
+    .Bind(builder.Configuration.GetSection(TokenSettings.Seccion))
+    .ValidateDataAnnotations()
+    .Validate(s => s.HasValidSecret(), $"TokenSettings:Secret necesita al menos {TokenSettings.MinSecretBytes} bytes")
+    .ValidateOnStart();
+
 builder.Services.AddAuthentication(options =>
     {
         options.DefaultAuthenticateScheme = "Bearer";
         options.DefaultChallengeScheme = "Bearer";
     })
-    .AddJwtBearer("Bearer", options =>
+    .AddJwtBearer("Bearer");
+
+builder.Services.AddOptions<JwtBearerOptions>("Bearer")
+    .Configure<IOptions<TokenSettings>>((options, tokenSettings) =>
     {
-        var secret = builder.Configuration["TokenSettings:Secret"];
-        if (string.IsNullOrEmpty(secret))
-        {
-            throw new ArgumentNullException(nameof(secret), "JWT Secret is not configured in appsettings.json.");
-        }
-
-        var issuer = builder.Configuration["TokenSettings:Issuer"];
-        var audience = builder.Configuration["TokenSettings:Audience"];
-        if (string.IsNullOrEmpty(issuer) || string.IsNullOrEmpty(audience))
-        {
-            throw new InvalidOperationException("JWT Issuer and Audience must be configured in TokenSettings.");
-        }
-
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
-            ValidIssuer = issuer,
+            ValidIssuer = tokenSettings.Value.Issuer,
             ValidateAudience = true,
-            ValidAudience = audience,
+            ValidAudience = tokenSettings.Value.Audience,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret))
+            IssuerSigningKey = tokenSettings.Value.GetSigningKey()
         };
 
-        // 🔥 Permitir el uso de cookies para enviar el token
+        // Permite enviar el token en la cookie AuthToken ademas del header
         options.Events = new JwtBearerEvents
         {
             OnMessageReceived = context =>
@@ -100,13 +97,13 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddControllers(options =>
 {
         options.Conventions.Add(new KebabCaseRouteNamingConvention());
-});
+}).ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = ValidationProblemFactory.Crear);
 
 // Health check de la API con verificacion de conexion a la base de datos
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>("base-de-datos");
 
-// Rate limiting en vision, GPT y sign-in; limites en la seccion RateLimiting
+// Rate limiting en vision, GPT y autenticacion; limites en la seccion RateLimiting
 builder.Services.AddVisionCareRateLimiting(builder.Configuration);
 
 // Errores no controlados: se registran en el log y el cliente recibe ProblemDetails sin detalles internos
@@ -179,7 +176,6 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
-builder.Services.Configure<TokenSettings>(builder.Configuration.GetSection("TokenSettings"));
 builder.Services.AddScoped<IAuthUserRepository, AuthUserRepository>();
 builder.Services.AddScoped<IAuthUserRefreshTokenRepository, AuthUserRefreshTokenRepository>();
 

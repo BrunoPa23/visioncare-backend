@@ -43,6 +43,20 @@ public class RateLimitingTests
         await AssertEs429ConProblemDetailsAsync(await cliente.PostAsJsonAsync("/vc/v1/authentication/sign-in", credenciales));
     }
 
+    [Theory]
+    [InlineData("SignUp", "sign-up", HttpStatusCode.BadRequest)]
+    [InlineData("RefreshToken", "refresh-token", HttpStatusCode.Unauthorized)]
+    public async Task RegistroYRenovacion_SuperandoElLimitePorIp_Responden429(string politica, string accion, HttpStatusCode sinLimite)
+    {
+        using var api = CrearApi(politica, 1);
+        var cliente = api.CreateClient();
+
+        // Una peticion rechazada por sus datos tambien cuenta
+        Assert.Equal(sinLimite, (await cliente.PostAsJsonAsync($"/vc/v1/authentication/{accion}", new { })).StatusCode);
+
+        await AssertEs429ConProblemDetailsAsync(await cliente.PostAsJsonAsync($"/vc/v1/authentication/{accion}", new { }));
+    }
+
     [Fact]
     public async Task Escaneo_SuperandoElLimitePorUsuario_Responde429()
     {
@@ -68,10 +82,13 @@ public class RateLimitingTests
         Assert.Equal(HttpStatusCode.OK, (await clienteB.GetAsync("/vc/v1/gpt/test-connection")).StatusCode);
     }
 
-    [Fact]
-    public void Arranque_LimiteInvalido_NoArrancaLaApi()
+    [Theory]
+    [InlineData("SignIn")]
+    [InlineData("SignUp")]
+    [InlineData("RefreshToken")]
+    public void Arranque_LimiteInvalido_NoArrancaLaApi(string politica)
     {
-        using var api = CrearApi("SignIn", 0);
+        using var api = CrearApi(politica, 0);
 
         var error = Record.Exception(() => api.CreateClient());
 

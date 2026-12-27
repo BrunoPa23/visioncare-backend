@@ -11,7 +11,7 @@ public static class SignUpCommandFromResourceAssembler
         if (!Enum.TryParse<VisualImpairmentLevel>(
                 resource.VisualImpairment,
                 ignoreCase: true,
-                out var parsedLevel))
+                out var parsedLevel) || !Enum.IsDefined(parsedLevel))
         {
             return null; // Nivel inválido
         }
@@ -21,7 +21,7 @@ public static class SignUpCommandFromResourceAssembler
             resource.Password,
             resource.Name,
             resource.LastName,
-            resource.Birthday,
+            resource.Birthday!.Value,
             DateTime.UtcNow,
             parsedLevel
         );

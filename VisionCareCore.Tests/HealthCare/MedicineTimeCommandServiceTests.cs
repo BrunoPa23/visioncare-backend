@@ -46,6 +46,25 @@ public class MedicineTimeCommandServiceTests
     }
 
     [Fact]
+    public async Task Reemplazar_BorraLosAnterioresYCreaLosNuevosConUnSoloGuardado()
+    {
+        var medicineId = Guid.NewGuid();
+        var anterior = new MedicineTime { Id = Guid.NewGuid(), MedicineId = medicineId, Day = "Lunes" };
+        _repositorio.GetByMedicineIdAsync(medicineId).Returns([anterior]);
+
+        // El MedicineId de cada horario no cuenta: se usa el del comando, que es el verificado
+        await _servicio.Handle(new ReplaceMedicineTimesCommand(medicineId,
+        [
+            new CreateMedicineTimeCommand(Guid.NewGuid(), "Martes", Type_Remember.foods, Foods.Lunch, null, null),
+            new CreateMedicineTimeCommand(Guid.Empty, "Jueves", Type_Remember.foods, Foods.Dinner, null, null)
+        ]));
+
+        _repositorio.Received(1).Remove(anterior);
+        await _repositorio.Received(2).AddAsync(Arg.Is<MedicineTime>(t => t.MedicineId == medicineId));
+        await _unitOfWork.Received(1).CompleteAsync();
+    }
+
+    [Fact]
     public async Task Eliminar_HorarioExistente_LoEliminaYGuarda()
     {
         var horario = new MedicineTime { Id = Guid.NewGuid(), MedicineId = Guid.NewGuid(), Day = "Lunes" };

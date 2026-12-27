@@ -1,4 +1,5 @@
 ﻿
+using Microsoft.EntityFrameworkCore;
 using VisionCareCore.Shared.Domain.Repositories;
 using VisionCareCore.User.Application.Internal.OutboundServices;
 using VisionCareCore.User.Domain.Model.Aggregates;
@@ -12,7 +13,8 @@ public class AuthUserCommandService(
     IAuthUserRepository userRepository,
     ITokenService tokenService,
     IHashingService hashingService,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    ILogger<AuthUserCommandService> logger)
     : IAuthUserCommandService
 {
     /**
@@ -26,7 +28,7 @@ public class AuthUserCommandService(
     {
         var user = await userRepository.FindByEmailAsync(command.Email);
 
-        if (user == null || !hashingService.VerifyPassword(command.Password, user.PasswordHash))
+        if (!hashingService.VerifyPassword(command.Password, user?.PasswordHash) || user is not { CanSignIn: true })
             throw new Exception("Invalid username or password");
 
         var token = tokenService.GenerateToken(user);
@@ -41,14 +43,19 @@ public class AuthUserCommandService(
      *     Handle sign up command
      * </summary>
      * <param name="command">The sign up command</param>
-     * <returns>A confirmation message on successful creation.</returns>
+     * <returns>Nothing: if the email is already registered no user is created and nobody is told.</returns>
      */
     public async Task Handle(SignUpCommand command)
     {
-        if (userRepository.ExistsByEmail(command.Email))
-            throw new Exception($"Email {command.Email} is already taken");
-
+        // El hash va primero para tardar lo mismo exista o no el correo
         var hashedPassword = hashingService.HashPassword(command.Password);
+
+        if (userRepository.ExistsByEmail(command.Email))
+        {
+            logger.LogInformation("Registro con un correo que ya tiene cuenta; no se crea otra");
+            return;
+        }
+
         var user = new AuthUser(
             command.Email,
             hashedPassword,
@@ -56,14 +63,17 @@ public class AuthUserCommandService(
             command.LastName,
             command.Birthday,
             command.DateCreatedAt,
-            command.VisualImpairment);        try
+            command.VisualImpairment);
+
+        try
         {
             await userRepository.AddAsync(user);
             await unitOfWork.CompleteAsync();
         }
-        catch (Exception e)
+        catch (DbUpdateException) when (userRepository.ExistsByEmail(command.Email))
         {
-            throw new Exception($"An error occurred while creating user: {e.Message}");
+            // Dos registros simultaneos con el mismo correo: el indice unico deja pasar solo uno
+            logger.LogInformation("Registro simultaneo con el mismo correo; no se crea otra cuenta");
         }
     }
 }

@@ -23,7 +23,11 @@ namespace VisionCareCore.OpenAI.Interfaces.REST.Controllers
             _gptService = gptService;
         }
 
+        // Deja margen para 2000 caracteres escapados en JSON y corta antes los cuerpos enormes
+        private const long MaxRequestBytes = 16 * 1024;
+
         [HttpPost("test")]
+        [RequestSizeLimit(MaxRequestBytes)]
         public async Task<IActionResult> TestGpt([FromBody] GptRequest request)
         {
             var response = await _gptService.ProcessAsync(request);

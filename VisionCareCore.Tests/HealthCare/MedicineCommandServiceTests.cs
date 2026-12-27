@@ -22,12 +22,12 @@ public class MedicineCommandServiceTests
     public async Task Crear_ComandoValido_GuardaElMedicamentoDelUsuarioYDevuelveSuId()
     {
         var userId = Guid.NewGuid();
-        var comando = new CreateMedicineCommand("Paracetamol", "Analgesico", null, null, userId, "Cada 8 horas", "2027-01-01");
+        var comando = new CreateMedicineCommand("Paracetamol", "Analgesico", null, null, userId, "Cada 8 horas", new DateOnly(2027, 1, 1));
 
         var id = await _servicio.Handle(comando);
 
         Assert.NotEqual(Guid.Empty, id);
-        await _repositorio.Received(1).AddAsync(Arg.Is<Medicine>(m => m.Id == id && m.UserId == userId && m.Nombre == "Paracetamol"));
+        await _repositorio.Received(1).AddAsync(Arg.Is<Medicine>(m => m.Id == id && m.UserId == userId && m.Nombre == "Paracetamol" && m.ExpirationDate == new DateOnly(2027, 1, 1)));
         await _unitOfWork.Received(1).CompleteAsync();
     }
 

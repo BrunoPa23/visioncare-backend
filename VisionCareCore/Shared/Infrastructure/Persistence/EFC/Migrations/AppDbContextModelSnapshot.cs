@@ -17,7 +17,7 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.11")
+                .HasAnnotation("ProductVersion", "10.0.13")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -32,8 +32,8 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<string>("ExpirationDate")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<DateOnly?>("ExpirationDate")
+                        .HasColumnType("date");
 
                     b.Property<string>("Instruccions")
                         .HasMaxLength(500)
@@ -59,6 +59,8 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Migrations
                         .HasColumnType("nvarchar(500)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId");
 
                     b.ToTable("Medicines");
                 });
@@ -88,7 +90,8 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Migrations
 
                     b.Property<string>("TypeRemember")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
 
@@ -119,15 +122,18 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Migrations
 
                     b.Property<string>("LastName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime>("RegisteredAt")
                         .HasColumnType("datetime2");
@@ -150,29 +156,40 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid?>("AuthUserId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<DateTime>("ExpiryDate")
                         .HasColumnType("datetime2");
 
                     b.Property<bool>("IsRevoked")
                         .HasColumnType("bit");
 
+                    b.Property<DateTime?>("RotatedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Token")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AuthUserId");
+                    b.HasIndex("Token")
+                        .IsUnique();
 
                     b.HasIndex("UserId");
 
                     b.ToTable("AuthUsersRefreshTokens");
+                });
+
+            modelBuilder.Entity("VisionCareCore.HealthCare.Domain.Model.Aggregates.Medicine", b =>
+                {
+                    b.HasOne("VisionCareCore.User.Domain.Model.Aggregates.AuthUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("VisionCareCore.HealthCare.Domain.Model.Entities.MedicineTime", b =>
@@ -188,12 +205,8 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Migrations
 
             modelBuilder.Entity("VisionCareCore.User.Domain.Model.Aggregates.AuthUserRefreshToken", b =>
                 {
-                    b.HasOne("VisionCareCore.User.Domain.Model.Aggregates.AuthUser", null)
-                        .WithMany("RefreshTokens")
-                        .HasForeignKey("AuthUserId");
-
                     b.HasOne("VisionCareCore.User.Domain.Model.Aggregates.AuthUser", "AuthUser")
-                        .WithMany()
+                        .WithMany("RefreshTokens")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

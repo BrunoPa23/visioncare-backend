@@ -14,7 +14,7 @@ public static class CreateMedicineTransform
             resource.Warnings,
             userId,
             resource.Instruccions,
-            resource.ExpirationDate
+            ExpirationDateParser.Parse(resource.ExpirationDate)
             );
     }
 }

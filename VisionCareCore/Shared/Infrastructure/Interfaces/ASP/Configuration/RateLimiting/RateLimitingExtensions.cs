@@ -10,8 +10,8 @@ namespace VisionCareCore.Shared.Infrastructure.Interfaces.ASP.Configuration.Rate
 public static class RateLimitingExtensions
 {
     /// <summary>
-    /// Registra las politicas de vision, GPT y sign-in con ventana fija.
-    /// Vision y GPT se limitan por usuario autenticado (o por IP si no hay usuario); sign-in siempre por IP.
+    /// Registra las politicas de vision, GPT, sign-in, sign-up y refresh-token con ventana fija.
+    /// Vision y GPT se limitan por usuario autenticado (o por IP si no hay usuario); las de autenticacion, siempre por IP.
     /// Al superar el limite responde 429 con ProblemDetails y la cabecera Retry-After.
     /// </summary>
     public static IServiceCollection AddVisionCareRateLimiting(this IServiceCollection services, IConfiguration configuration)
@@ -19,7 +19,8 @@ public static class RateLimitingExtensions
         services.AddOptions<RateLimitingOptions>()
             .Bind(configuration.GetSection(RateLimitingOptions.Seccion))
             .ValidateDataAnnotations()
-            .Validate(o => EsValido(o.Vision) && EsValido(o.Gpt) && EsValido(o.SignIn),
+            .Validate(o => EsValido(o.Vision) && EsValido(o.Gpt) && EsValido(o.SignIn)
+                           && EsValido(o.SignUp) && EsValido(o.RefreshToken),
                 "Cada limite de RateLimiting necesita PermitLimit y WindowSeconds mayores a 0")
             .ValidateOnStart();
 
@@ -33,6 +34,10 @@ public static class RateLimitingExtensions
                 VentanaFija(context, ClavePorUsuario(context), o => o.Gpt));
             options.AddPolicy(RateLimitPolicies.SignIn, context =>
                 VentanaFija(context, ClavePorIp(context), o => o.SignIn));
+            options.AddPolicy(RateLimitPolicies.SignUp, context =>
+                VentanaFija(context, ClavePorIp(context), o => o.SignUp));
+            options.AddPolicy(RateLimitPolicies.RefreshToken, context =>
+                VentanaFija(context, ClavePorIp(context), o => o.RefreshToken));
 
             options.OnRejected = EscribirRechazoAsync;
         });
