@@ -103,7 +103,7 @@ builder.Services.AddControllers(options =>
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>("base-de-datos");
 
-// Rate limiting en vision, GPT y sign-in; limites en la seccion RateLimiting
+// Rate limiting en vision, GPT y autenticacion; limites en la seccion RateLimiting
 builder.Services.AddVisionCareRateLimiting(builder.Configuration);
 
 // Errores no controlados: se registran en el log y el cliente recibe ProblemDetails sin detalles internos

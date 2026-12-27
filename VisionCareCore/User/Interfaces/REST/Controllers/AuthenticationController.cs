@@ -49,6 +49,7 @@ public class AuthenticationController(
 
     [HttpPost("sign-up")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.SignUp)]
     public async Task<IActionResult> SignUp([FromBody] SignUpResource signUpResource)
     {
         var existingUser = await authUserRepository.FindByEmailAsync(signUpResource.Email);
@@ -67,8 +68,10 @@ public class AuthenticationController(
 
         return Ok(new { message = "Usuario creado exitosamente" });
     }
+
     [HttpPost("refresh-token")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.RefreshToken)]
     public async Task<IActionResult> RefreshToken()
     {
         var refreshToken = Request.Cookies["RefreshToken"];

@@ -40,6 +40,8 @@ public class VisionCareApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("RateLimiting:Vision:PermitLimit", "1000");
         builder.UseSetting("RateLimiting:Gpt:PermitLimit", "1000");
         builder.UseSetting("RateLimiting:SignIn:PermitLimit", "1000");
+        builder.UseSetting("RateLimiting:SignUp:PermitLimit", "1000");
+        builder.UseSetting("RateLimiting:RefreshToken:PermitLimit", "1000");
 
         builder.ConfigureServices(services =>
         {

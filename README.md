@@ -13,7 +13,7 @@ VisionCare ayuda a las personas a gestionar sus medicamentos: reconoce el texto 
 - Reconocimiento de texto en fotos de medicamentos con Azure AI Vision (OCR)
 - Interpretacion del texto reconocido con un asistente de OpenAI
 - Gestion de medicamentos por usuario y de sus horarios de toma
-- Rate limiting en escaneo, asistente e inicio de sesion (429 con ProblemDetails)
+- Rate limiting en escaneo, asistente, inicio de sesion, registro y renovacion (429 con ProblemDetails)
 - Health check en `/health` con verificacion de la base de datos
 - Esquema versionado con migraciones de EF Core
 - Arranque completo (API y SQL Server) con docker-compose
@@ -217,6 +217,8 @@ La API usa el middleware nativo de ASP.NET Core con ventana fija y sin cola:
 | vision | `vision/scan`, `vision/recognize-image` | usuario autenticado | 10 por minuto |
 | gpt | `gpt/test`, `gpt/test-connection` | usuario autenticado | 20 por minuto |
 | sign-in | `authentication/sign-in` | IP | 5 por minuto |
+| sign-up | `authentication/sign-up` | IP | 5 por minuto |
+| refresh-token | `authentication/refresh-token` | IP | 30 por minuto |
 
 Al superar el limite la API responde 429 con ProblemDetails y la cabecera `Retry-After`. Los limites se cambian en la seccion `RateLimiting` de `appsettings.json` o con variables como `RateLimiting__SignIn__PermitLimit` y `RateLimiting__SignIn__WindowSeconds`; si un valor es 0 o negativo la API no arranca. Detras de un proxy hay que configurar `ForwardedHeaders` para que la IP sea la del cliente.
 
