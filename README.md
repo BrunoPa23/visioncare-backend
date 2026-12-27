@@ -155,7 +155,15 @@ dotnet user-secrets set "TokenSettings:Secret" "<clave de al menos 32 caracteres
 
 La API valida estas claves al arrancar: si falta alguna o el endpoint no es una URL valida, no inicia y muestra que valor falta.
 
-3. Ajusta los origenes permitidos de CORS en `appsettings.json` (seccion `Cors:OrigenesPermitidos`). En el mismo archivo, `TokenSettings:Issuer` y `TokenSettings:Audience` definen el emisor y la audiencia que la API firma y exige en cada JWT.
+3. Ajusta los origenes permitidos de CORS en `appsettings.json` (seccion `Cors:OrigenesPermitidos`). En el mismo archivo, `TokenSettings:Issuer` y `TokenSettings:Audience` definen el emisor y la audiencia que la API firma y exige en cada JWT, y estas claves definen cuanto duran los tokens:
+
+| Clave | Por defecto | Uso |
+|---|---|---|
+| TokenSettings:AccessTokenMinutes | 30 | Vigencia del JWT |
+| TokenSettings:RefreshTokenDays | 30 | Vigencia del refresh token; se renueva en cada uso |
+| TokenSettings:RefreshTokenGraceSeconds | 30 | Margen para reintentar con un refresh token ya usado; pasado ese tiempo se revocan todas las sesiones del usuario |
+
+Si `TokenSettings:Secret` tiene menos de 32 bytes la API no arranca.
 
 4. Ejecuta la API y abre Swagger en la URL que muestra la consola. En `Development` la API aplica las migraciones pendientes al arrancar (ver [Migraciones](#migraciones-de-base-de-datos)):
 

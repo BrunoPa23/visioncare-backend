@@ -5,7 +5,6 @@ using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
-using VisionCareCore.Shared.Infrastructure.Persistence.EFC.Configuration;
 using VisionCareCore.User.Application.Internal.OutboundServices;
 using VisionCareCore.User.Domain.Model.Aggregates;
 using VisionCareCore.User.Domain.Repositories;
@@ -16,24 +15,18 @@ namespace VisionCareCore.User.Infrastructure.Tokens.JWT.Services
 {
     public class TokenService : ITokenService
     {
-        // La app puede reintentar con el token viejo si la red se corto antes de recibir el nuevo
-        private static readonly TimeSpan ReuseGracePeriod = TimeSpan.FromSeconds(30);
-
         private readonly TokenSettings _tokenSettings;
         private readonly IAuthUserRefreshTokenRepository _refreshTokenRepository;
-        private readonly AppDbContext _context; 
         private readonly ILogger<TokenService> _logger;
 
         public TokenService(
             IOptions<TokenSettings> tokenSettings,
             IAuthUserRefreshTokenRepository refreshTokenRepository,
-            AppDbContext context,
             ILogger<TokenService> logger
             ) 
         {
             _tokenSettings = tokenSettings?.Value ?? throw new ArgumentNullException(nameof(tokenSettings));
             _refreshTokenRepository = refreshTokenRepository ?? throw new ArgumentNullException(nameof(refreshTokenRepository));
-            _context = context ?? throw new ArgumentNullException(nameof(context));
             _logger = logger;
         }
 
@@ -42,9 +35,6 @@ namespace VisionCareCore.User.Infrastructure.Tokens.JWT.Services
         /// </summary>
         public string GenerateToken(AuthUser user)
         {
-            var secret = _tokenSettings.Secret;
-            var key = new SymmetricSecurityKey(Encoding.ASCII.GetBytes(secret));
-
             var tokenDescriptor = new SecurityTokenDescriptor
             {
                 Subject = new ClaimsIdentity(new[]
@@ -55,8 +45,8 @@ namespace VisionCareCore.User.Infrastructure.Tokens.JWT.Services
                 }),
                 Issuer = _tokenSettings.Issuer,
                 Audience = _tokenSettings.Audience,
-                Expires = DateTime.UtcNow.AddMinutes(30),
-                SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256Signature)
+                Expires = DateTime.UtcNow.AddMinutes(_tokenSettings.AccessTokenMinutes),
+                SigningCredentials = new SigningCredentials(_tokenSettings.GetSigningKey(), SecurityAlgorithms.HmacSha256Signature)
             };
 
             var tokenHandler = new JwtSecurityTokenHandler();
@@ -76,14 +66,13 @@ namespace VisionCareCore.User.Infrastructure.Tokens.JWT.Services
                 return (null, null);
 
             var tokenHandler = new JwtSecurityTokenHandler();
-            var key = Encoding.ASCII.GetBytes(_tokenSettings.Secret);
 
             try
             {
                 var validationParameters = new TokenValidationParameters
                 {
                     ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(key),
+                    IssuerSigningKey = _tokenSettings.GetSigningKey(),
                     ValidateIssuer = true,
                     ValidIssuer = _tokenSettings.Issuer,
                     ValidateAudience = true,
@@ -149,7 +138,9 @@ namespace VisionCareCore.User.Infrastructure.Tokens.JWT.Services
                 return null;
             }
 
-            if (storedToken.RotatedAt is { } rotatedAt && DateTime.UtcNow - rotatedAt > ReuseGracePeriod)
+            // La app puede reintentar con el token viejo si la red se corto antes de recibir el nuevo
+            var gracePeriod = TimeSpan.FromSeconds(_tokenSettings.RefreshTokenGraceSeconds);
+            if (storedToken.RotatedAt is { } rotatedAt && DateTime.UtcNow - rotatedAt > gracePeriod)
             {
                 _logger.LogWarning("Se reutilizo un refresh token ya rotado; se revocan las sesiones del usuario {UserId}", storedToken.UserId);
                 await _refreshTokenRepository.RevokeAllAsync(storedToken.UserId);
@@ -189,11 +180,11 @@ namespace VisionCareCore.User.Infrastructure.Tokens.JWT.Services
             await _refreshTokenRepository.ReplaceAsync(used, NewRefreshToken(used.UserId, newRefreshToken));
         }
 
-        private static AuthUserRefreshToken NewRefreshToken(Guid userId, string refreshToken) => new()
+        private AuthUserRefreshToken NewRefreshToken(Guid userId, string refreshToken) => new()
         {
             UserId = userId,
             Token = HashRefreshToken(refreshToken),
-            ExpiryDate = DateTime.UtcNow.AddDays(30)
+            ExpiryDate = DateTime.UtcNow.AddDays(_tokenSettings.RefreshTokenDays)
         };
 
         /// <summary>
