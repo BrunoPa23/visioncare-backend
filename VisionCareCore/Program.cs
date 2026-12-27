@@ -97,7 +97,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddControllers(options =>
 {
         options.Conventions.Add(new KebabCaseRouteNamingConvention());
-});
+}).ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = ValidationProblemFactory.Crear);
 
 // Health check de la API con verificacion de conexion a la base de datos
 builder.Services.AddHealthChecks()

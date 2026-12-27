@@ -16,6 +16,7 @@ public class ArranqueApiTests(VisionCareApiFactory factory) : IClassFixture<Visi
             password = "Clave123!",
             name = "Ana",
             lastName = "Prueba",
+            birthday = "1960-05-01",
             visualImpairment = "Leve"
         });
 

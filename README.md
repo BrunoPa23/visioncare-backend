@@ -115,6 +115,8 @@ flowchart TB
 
 Todos los endpoints requieren un JWT valido, enviado en el header `Authorization: Bearer <token>` o en la cookie `AuthToken`, excepto `sign-up`, `sign-in`, `refresh-token`, `sign-out` y `/health`. Sin token la API responde 401.
 
+Si los datos enviados no son validos la respuesta es 400 con ProblemDetails: `detail` trae el primer motivo y `errors` todos, por campo.
+
 Los errores no controlados responden 500 con un cuerpo ProblemDetails (`application/problem+json`) que solo incluye un titulo generico y el `traceId`; el detalle de la excepcion queda en el log del servidor. Al superar un limite de peticiones la respuesta es 429, tambien con ProblemDetails (ver [Rate limiting](#rate-limiting)).
 
 La documentacion interactiva esta disponible en Swagger al ejecutar la API.

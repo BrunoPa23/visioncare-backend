@@ -25,7 +25,8 @@ public class SesionDePrueba
         var sesion = new SesionDePrueba(factory);
         var registro = await sesion._cliente.PostAsJsonAsync($"{Ruta}/sign-up", new
         {
-            email = sesion.Email, password = Password, name = "Usuario", lastName = "Prueba", visualImpairment = "Leve"
+            email = sesion.Email, password = Password, name = "Usuario", lastName = "Prueba",
+            birthday = "1960-05-01", visualImpairment = "Leve"
         });
         registro.EnsureSuccessStatusCode();
         return sesion;
