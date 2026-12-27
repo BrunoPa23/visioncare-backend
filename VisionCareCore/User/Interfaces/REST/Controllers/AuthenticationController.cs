@@ -107,7 +107,7 @@ public class AuthenticationController(
         var newJwtToken = tokenService.GenerateToken(user);
         var newRefreshToken = tokenService.GenerateRefreshToken();
 
-        await tokenService.StoreRefreshToken(user.Id, newRefreshToken);
+        await tokenService.RotateRefreshToken(refreshToken, newRefreshToken);
 
         Response.Cookies.Append("AuthToken", newJwtToken, new CookieOptions
         {

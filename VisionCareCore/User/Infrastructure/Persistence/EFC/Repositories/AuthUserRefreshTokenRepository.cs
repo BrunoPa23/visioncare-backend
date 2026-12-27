@@ -15,12 +15,21 @@ public class AuthUserRefreshTokenRepository(AppDbContext context)
     public async Task<AuthUserRefreshToken?> GetByTokenAsync(string token) =>
         await Context.AuthUsersRefreshTokens.FirstOrDefaultAsync(rt => rt.Token == token);
 
-    public async Task<AuthUserRefreshToken?> GetByUserIdAsync(Guid userId) =>
-        await Context.AuthUsersRefreshTokens.FirstOrDefaultAsync(rt => rt.UserId == userId);
-
     public async Task RevokeAsync(AuthUserRefreshToken refreshToken)
     {
         refreshToken.IsRevoked = true;
         await UpdateAsync(refreshToken);
     }
+
+    public async Task ReplaceAsync(AuthUserRefreshToken usado, AuthUserRefreshToken nuevo)
+    {
+        usado.IsRevoked = true;
+        Context.AuthUsersRefreshTokens.Add(nuevo);
+        await Context.SaveChangesAsync();
+    }
+
+    public async Task DeleteExpiredAsync(Guid userId) =>
+        await Context.AuthUsersRefreshTokens
+            .Where(rt => rt.UserId == userId && rt.ExpiryDate < DateTime.UtcNow)
+            .ExecuteDeleteAsync();
 }

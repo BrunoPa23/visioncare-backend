@@ -157,36 +157,33 @@ namespace VisionCareCore.User.Infrastructure.Tokens.JWT.Services
 
 
         /// <summary>
-        /// Store Refresh Token
+        /// Store a new Refresh Token. Each sign-in keeps its own row, so a new device
+        /// does not close the session of the others.
         /// </summary>
         public async Task StoreRefreshToken(Guid userId, string refreshToken)
         {
-            var existingToken = await _refreshTokenRepository.GetByUserIdAsync(userId);
-
-            if (existingToken != null)
-            {
-                existingToken.Token = HashRefreshToken(refreshToken);
-                existingToken.ExpiryDate = DateTime.UtcNow.AddDays(30);
-                existingToken.IsRevoked = false;
-                await _refreshTokenRepository.UpdateAsync(existingToken); // Asegurar que se actualiza
-            }
-            else
-            {
-                var newRefreshToken = new AuthUserRefreshToken
-                {
-                    Id = Guid.NewGuid(),
-                    UserId = userId,
-                    Token = HashRefreshToken(refreshToken),
-                    ExpiryDate = DateTime.UtcNow.AddDays(30)
-                };
-                await _refreshTokenRepository.AddAsync(newRefreshToken);
-            }
+            await _refreshTokenRepository.DeleteExpiredAsync(userId);
+            await _refreshTokenRepository.AddAsync(NewRefreshToken(userId, refreshToken));
         }
 
+        /// <summary>
+        /// Replace the Refresh Token that was just used with a new one
+        /// </summary>
+        public async Task RotateRefreshToken(string usedRefreshToken, string newRefreshToken)
+        {
+            var used = await _refreshTokenRepository.GetByTokenAsync(HashRefreshToken(usedRefreshToken))
+                       ?? throw new InvalidOperationException("El refresh token a rotar no existe");
 
+            await _refreshTokenRepository.DeleteExpiredAsync(used.UserId);
+            await _refreshTokenRepository.ReplaceAsync(used, NewRefreshToken(used.UserId, newRefreshToken));
+        }
 
-
-
+        private static AuthUserRefreshToken NewRefreshToken(Guid userId, string refreshToken) => new()
+        {
+            UserId = userId,
+            Token = HashRefreshToken(refreshToken),
+            ExpiryDate = DateTime.UtcNow.AddDays(30)
+        };
 
         /// <summary>
         /// Revoke Refresh Token (Logout)
