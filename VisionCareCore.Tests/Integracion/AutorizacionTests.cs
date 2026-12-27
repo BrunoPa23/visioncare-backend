@@ -84,6 +84,47 @@ public class PropiedadRecursosTests(VisionCareApiFactory factory) : IClassFixtur
         Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
     }
 
+    private static Task<HttpResponseMessage> ReemplazarHorariosAsync(HttpClient cliente, Guid medicineId, string dia, Guid? medicineIdDelHorario = null) =>
+        cliente.PostAsJsonAsync("/api/medicine-time/update-all", new
+        {
+            medicineId,
+            medicineTimes = new[] { new { medicineId = medicineIdDelHorario ?? medicineId, day = dia, typeRemember = 1, foods = 1 } }
+        });
+
+    private static async Task<string[]> DiasAsync(HttpClient cliente, Guid medicineId)
+    {
+        var horarios = await cliente.GetFromJsonAsync<JsonElement>($"/api/medicine-time/by-medicine/{medicineId}");
+        return horarios.EnumerateArray().Select(h => h.GetProperty("day").GetString()!).ToArray();
+    }
+
+    [Fact]
+    public async Task ReemplazarHorarios_DeUnMedicamentoAjeno_Responde404YNoLosCambia()
+    {
+        var (clienteA, _) = await ClienteAutenticado.CrearAsync(factory);
+        var (clienteB, _) = await ClienteAutenticado.CrearAsync(factory);
+        var medicamentoA = await CrearMedicamentoAsync(clienteA);
+        (await ReemplazarHorariosAsync(clienteA, medicamentoA, "Lunes")).EnsureSuccessStatusCode();
+
+        var respuesta = await ReemplazarHorariosAsync(clienteB, medicamentoA, "Domingo");
+
+        Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
+        Assert.Equal(["Lunes"], await DiasAsync(clienteA, medicamentoA));
+    }
+
+    [Fact]
+    public async Task ReemplazarHorarios_ConUnMedicineIdAjenoEnElHorario_LoGuardaEnElPropio()
+    {
+        var (clienteA, _) = await ClienteAutenticado.CrearAsync(factory);
+        var (clienteB, _) = await ClienteAutenticado.CrearAsync(factory);
+        var medicamentoA = await CrearMedicamentoAsync(clienteA);
+        var medicamentoB = await CrearMedicamentoAsync(clienteB);
+
+        (await ReemplazarHorariosAsync(clienteB, medicamentoB, "Martes", medicineIdDelHorario: medicamentoA)).EnsureSuccessStatusCode();
+
+        Assert.Empty(await DiasAsync(clienteA, medicamentoA));
+        Assert.Equal(["Martes"], await DiasAsync(clienteB, medicamentoB));
+    }
+
     [Fact]
     public async Task DatosDeUsuario_SoloElPropioUsuarioLosConsulta()
     {
