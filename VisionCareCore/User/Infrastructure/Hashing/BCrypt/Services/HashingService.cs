@@ -5,6 +5,9 @@ namespace VisionCareCore.User.Infrastructure.Hashing.BCrypt.Services;
 
 public class HashingService : IHashingService
 {
+    // Se genera con el mismo costo que los hashes reales para que verificarlo tarde lo mismo
+    private static readonly string DummyHash = BCryptNet.HashPassword(Guid.NewGuid().ToString());
+
     /**
      * <summary>
      *     This method hashes a password.
@@ -25,8 +28,9 @@ public class HashingService : IHashingService
      * <param name="passwordHash">The passwordHash to validate against.</param>
      * <returns>True if the password is valid, false otherwise.</returns>
      */
-    public bool VerifyPassword(string password, string passwordHash)
+    public bool VerifyPassword(string password, string? passwordHash)
     {
-        return BCryptNet.Verify(password, passwordHash);
+        var matches = BCryptNet.Verify(password, passwordHash ?? DummyHash);
+        return matches && passwordHash is not null;
     }
 }

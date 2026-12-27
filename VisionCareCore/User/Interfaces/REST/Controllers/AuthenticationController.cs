@@ -23,6 +23,7 @@ public class AuthenticationController(
     IAuthUserCommandService userCommandService,
     IAuthUserRepository authUserRepository,
     ITokenService tokenService,
+    IHashingService hashingService,
     IOptions<TokenSettings> tokenSettings) : ControllerBase
 {
     [HttpPost("sign-in")]
@@ -32,7 +33,7 @@ public class AuthenticationController(
     {
         var user = await authUserRepository.FindByEmailAsync(signInResource.Email);
         // La misma respuesta para todos los casos: no revela si la cuenta existe o esta desactivada
-        if (user == null || !BCrypt.Net.BCrypt.Verify(signInResource.Password, user.PasswordHash) || !user.CanSignIn)
+        if (!hashingService.VerifyPassword(signInResource.Password, user?.PasswordHash) || user is not { CanSignIn: true })
         {
             return Unauthorized(new { message = "Usuario o contraseña incorrectos" });
         }
@@ -52,12 +53,6 @@ public class AuthenticationController(
     [EnableRateLimiting(RateLimitPolicies.SignUp)]
     public async Task<IActionResult> SignUp([FromBody] SignUpResource signUpResource)
     {
-        var existingUser = await authUserRepository.FindByEmailAsync(signUpResource.Email);
-        if (existingUser != null)
-        {
-            return BadRequest(new { message = "El usuario ya existe" });
-        }
-
         var signUpCommand = SignUpCommandFromResourceAssembler.ToCommand(signUpResource);
         if (signUpCommand is null)
         {
@@ -66,7 +61,8 @@ public class AuthenticationController(
 
         await userCommandService.Handle(signUpCommand);
 
-        return Ok(new { message = "Usuario creado exitosamente" });
+        // La misma respuesta si el correo ya tenia cuenta: no revela quien esta registrado
+        return Ok(new { message = "Registro recibido. Inicia sesión con tu correo y contraseña." });
     }
 
     [HttpPost("refresh-token")]
