@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VisionCareCore.Shared.Infrastructure.Persistence.EFC.Configuration;
+using VisionCareCore.User.Domain.Model.Aggregates;
 
 namespace VisionCareCore.Tests.Integracion;
 
@@ -103,6 +104,78 @@ public class RefreshTokenTests(VisionCareApiFactory factory) : IClassFixture<Vis
         Assert.Equal(HttpStatusCode.Unauthorized, (await usuario.RefrescarAsync(refreshToken)).StatusCode);
     }
 
+    [Fact]
+    public async Task Refrescar_ConElTokenVencido_Responde401SinAfectarOtrasSesiones()
+    {
+        var usuario = await SesionDePrueba.RegistrarAsync(factory);
+        var vencido = await usuario.IniciarSesionAsync();
+        await VencerTokensAsync(usuario);
+        var vigente = await usuario.IniciarSesionAsync();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await usuario.RefrescarAsync(vencido)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await usuario.RefrescarAsync(vigente)).StatusCode);
+    }
+
+    [Fact]
+    public async Task IniciarSesion_BorraLosTokensVencidosDelUsuario()
+    {
+        var usuario = await SesionDePrueba.RegistrarAsync(factory);
+        await usuario.IniciarSesionAsync();
+        await usuario.IniciarSesionAsync();
+        await VencerTokensAsync(usuario);
+
+        await usuario.IniciarSesionAsync();
+
+        using var scope = factory.Services.CreateScope();
+        Assert.Equal(1, await TokensDe(scope, usuario).CountAsync());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("token-inventado")]
+    public async Task Refrescar_SinUnTokenConocido_Responde401(string refreshToken)
+    {
+        var usuario = await SesionDePrueba.RegistrarAsync(factory);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await usuario.RefrescarAsync(refreshToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Refrescar_EntregaUnJwtNuevoQueSirveEnLosEndpointsProtegidos()
+    {
+        var usuario = await SesionDePrueba.RegistrarAsync(factory);
+        var respuesta = await usuario.RefrescarAsync(await usuario.IniciarSesionAsync());
+
+        var cliente = factory.CreateClient();
+        cliente.DefaultRequestHeaders.Authorization = new("Bearer", SesionDePrueba.LeerCookie(respuesta, "AuthToken"));
+
+        Assert.Equal(HttpStatusCode.OK, (await cliente.GetAsync("/vc/v1/auth-user/me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ElRefreshToken_SeGuardaSoloComoHash()
+    {
+        var usuario = await SesionDePrueba.RegistrarAsync(factory);
+        var refreshToken = Uri.UnescapeDataString(await usuario.IniciarSesionAsync());
+
+        using var scope = factory.Services.CreateScope();
+        var guardado = await TokensDe(scope, usuario).SingleAsync();
+
+        Assert.NotEqual(refreshToken, guardado.Token);
+        Assert.Equal(64, guardado.Token.Length);
+    }
+
+    private static IQueryable<AuthUserRefreshToken> TokensDe(IServiceScope scope, SesionDePrueba usuario) =>
+        scope.ServiceProvider.GetRequiredService<AppDbContext>().AuthUsersRefreshTokens
+            .Where(rt => rt.AuthUser.Email == usuario.Email);
+
+    private async Task VencerTokensAsync(SesionDePrueba usuario)
+    {
+        using var scope = factory.Services.CreateScope();
+        var ayer = DateTime.UtcNow.AddDays(-1);
+        await TokensDe(scope, usuario).ExecuteUpdateAsync(cambios => cambios.SetProperty(rt => rt.ExpiryDate, ayer));
+    }
+
     private static async Task<string> RotarAsync(SesionDePrueba usuario, string refreshToken)
     {
         var respuesta = await usuario.RefrescarAsync(refreshToken);
@@ -115,8 +188,7 @@ public class RefreshTokenTests(VisionCareApiFactory factory) : IClassFixture<Vis
     {
         using var scope = factory.Services.CreateScope();
         var haceUnaHora = DateTime.UtcNow.AddHours(-1);
-        await scope.ServiceProvider.GetRequiredService<AppDbContext>().AuthUsersRefreshTokens
-            .Where(rt => rt.AuthUser.Email == usuario.Email && rt.RotatedAt != null)
+        await TokensDe(scope, usuario).Where(rt => rt.RotatedAt != null)
             .ExecuteUpdateAsync(cambios => cambios.SetProperty(rt => rt.RotatedAt, haceUnaHora));
     }
 }
