@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using VisionCareCore.Shared.Infrastructure.Persistence.EFC.Configuration;
 
 namespace VisionCareCore.Tests.Integracion;
 
@@ -89,5 +92,18 @@ public class PropiedadRecursosTests(VisionCareApiFactory factory) : IClassFixtur
 
         Assert.Equal(HttpStatusCode.OK, (await clienteA.GetAsync($"/vc/v1/auth-user/{userA}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await clienteB.GetAsync($"/vc/v1/auth-user/{userA}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Perfil_ConUnJwtVigenteDeUnaCuentaBorrada_Responde404()
+    {
+        var (cliente, userId) = await ClienteAutenticado.CrearAsync(factory);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await context.AuthUsers.Where(u => u.Id == userId).ExecuteDeleteAsync();
+        }
+
+        Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync("/vc/v1/auth-user/me")).StatusCode);
     }
 }
