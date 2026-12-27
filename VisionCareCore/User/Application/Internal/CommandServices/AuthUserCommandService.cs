@@ -26,7 +26,7 @@ public class AuthUserCommandService(
     {
         var user = await userRepository.FindByEmailAsync(command.Email);
 
-        if (user == null || !hashingService.VerifyPassword(command.Password, user.PasswordHash))
+        if (user == null || !hashingService.VerifyPassword(command.Password, user.PasswordHash) || !user.CanSignIn)
             throw new Exception("Invalid username or password");
 
         var token = tokenService.GenerateToken(user);

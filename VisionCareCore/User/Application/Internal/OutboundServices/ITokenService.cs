@@ -24,7 +24,7 @@ public interface ITokenService
     string GenerateRefreshToken();
 
     /// <summary>
-    /// Store a Refresh Token for a user
+    /// Store a Refresh Token for a user. The user keeps the tokens of other devices.
     /// </summary>
     /// <param name="userId">The user ID</param>
     /// <param name="refreshToken">The refresh token</param>
@@ -32,7 +32,15 @@ public interface ITokenService
     Task StoreRefreshToken(Guid userId, string refreshToken);
 
     /// <summary>
-    /// Validate a Refresh Token
+    /// Mark the Refresh Token that was just used as rotated and store its replacement
+    /// </summary>
+    /// <param name="usedRefreshToken">The valid refresh token sent by the client</param>
+    /// <param name="newRefreshToken">The refresh token that replaces it</param>
+    /// <returns>A task representing the async operation</returns>
+    Task RotateRefreshToken(string usedRefreshToken, string newRefreshToken);
+
+    /// <summary>
+    /// Validate a Refresh Token. If it was already rotated, all the user's tokens are revoked.
     /// </summary>
     /// <param name="refreshToken">The refresh token sent by the client</param>
     /// <returns>The owner's user ID if the token is valid, null otherwise</returns>

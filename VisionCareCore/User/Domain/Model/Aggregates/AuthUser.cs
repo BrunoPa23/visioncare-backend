@@ -33,6 +33,9 @@ public class AuthUser
 
     public bool IsDeleted { get; private set; } = false;
 
+    // Una cuenta desactivada o eliminada no puede iniciar ni renovar su sesion
+    public bool CanSignIn => IsActive && !IsDeleted;
+
     public List<AuthUserRefreshToken> RefreshTokens { get; private set; } = new();
 
     // Constructor principal
@@ -66,6 +69,11 @@ public class AuthUser
     public void SetPassword(string newPassword)
     {
         PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+    }
+
+    public void Deactivate()
+    {
+        IsActive = false;
     }
 
     public void Delete()
