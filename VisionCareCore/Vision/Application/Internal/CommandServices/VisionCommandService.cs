@@ -31,7 +31,8 @@ namespace VisionCareCore.Vision.Application.Internal.CommandServices
             GptRequest gptRequest = new GptRequest
             {
                 Tipo = "que_es",
-                Texto = resultVision
+                // Este texto no pasa por la validacion del endpoint de GPT: se recorta al mismo limite
+                Texto = resultVision.Length > GptRequest.MaxTexto ? resultVision[..GptRequest.MaxTexto] : resultVision
             };
 
             return await _gptClient.SendRequestAsync(gptRequest);
