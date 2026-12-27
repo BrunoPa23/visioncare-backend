@@ -84,6 +84,25 @@ public class RefreshTokenTests(VisionCareApiFactory factory) : IClassFixture<Vis
         Assert.Equal(HttpStatusCode.OK, (await usuario.RefrescarAsync(tablet)).StatusCode);
     }
 
+    [Theory]
+    [InlineData("desactivada")]
+    [InlineData("eliminada")]
+    public async Task CuentaNoVigente_NoPuedeIniciarNiRenovarLaSesion(string estado)
+    {
+        var usuario = await SesionDePrueba.RegistrarAsync(factory);
+        var refreshToken = await usuario.IniciarSesionAsync();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var cuenta = await context.AuthUsers.SingleAsync(u => u.Email == usuario.Email);
+            if (estado == "eliminada") cuenta.Delete(); else cuenta.Deactivate();
+            await context.SaveChangesAsync();
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await usuario.SignInAsync()).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await usuario.RefrescarAsync(refreshToken)).StatusCode);
+    }
+
     private static async Task<string> RotarAsync(SesionDePrueba usuario, string refreshToken)
     {
         var respuesta = await usuario.RefrescarAsync(refreshToken);

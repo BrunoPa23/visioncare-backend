@@ -28,15 +28,11 @@ public class AuthenticationController(
     public async Task<IActionResult> SignIn([FromBody] SignInResource signInResource)
     {
         var user = await authUserRepository.FindByEmailAsync(signInResource.Email);
-        if (user == null || !BCrypt.Net.BCrypt.Verify(signInResource.Password, user.PasswordHash))
+        // La misma respuesta para todos los casos: no revela si la cuenta existe o esta desactivada
+        if (user == null || !BCrypt.Net.BCrypt.Verify(signInResource.Password, user.PasswordHash) || !user.CanSignIn)
         {
             return Unauthorized(new { message = "Usuario o contraseña incorrectos" });
         }
-
-        //  if (!user.IsActive)
-        //  {
-        //      return Unauthorized(new { message = "Tu cuenta aún no ha sido activada." });
-        //  }
 
         var jwtToken = tokenService.GenerateToken(user);
         var refreshToken = tokenService.GenerateRefreshToken();
@@ -99,9 +95,9 @@ public class AuthenticationController(
         }
 
         var user = await authUserRepository.FindByIdAsync(userId.Value);
-        if (user == null)
+        if (user is null || !user.CanSignIn)
         {
-            return Unauthorized(new { message = "Usuario no encontrado" });
+            return Unauthorized(new { message = "Refresh token inválido o expirado" });
         }
 
         var newJwtToken = tokenService.GenerateToken(user);
