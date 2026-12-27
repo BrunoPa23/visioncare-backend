@@ -4,6 +4,7 @@ using VisionCareCore.HealthCare.Domain.Model.Aggregates;
 using VisionCareCore.HealthCare.Infrastructure.Persistence.EFC.Repositories;
 using VisionCareCore.Shared.Infrastructure.Persistence.EFC.Configuration;
 using VisionCareCore.Shared.Infrastructure.Persistence.EFC.Repositories;
+using VisionCareCore.User.Domain.Model.Aggregates;
 
 namespace VisionCareCore.Tests.Shared;
 
@@ -16,17 +17,23 @@ public sealed class BaseRepositoryTests : IDisposable
     private readonly SqliteConnection _conexion = new("DataSource=:memory:");
     private readonly AppDbContext _context;
     private readonly MedicineRepository _repositorio;
+    private readonly AuthUser _usuario = new("repositorio@test.com", "hash", "Ana", "Prueba", new DateTime(1960, 5, 1), DateTime.UtcNow, VisualImpairmentLevel.Leve);
 
     public BaseRepositoryTests()
     {
         _conexion.Open();
         _context = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_conexion).Options);
         _context.Database.EnsureCreated();
+        // Cada medicamento pertenece a un usuario existente
+        _context.AuthUsers.Add(_usuario);
+        _context.SaveChanges();
         _repositorio = new MedicineRepository(_context);
     }
 
-    private static Medicine NuevoMedicamento(string nombre) =>
-        new(nombre, "descripcion", "efectos", "advertencias", Guid.NewGuid(), null, null);
+    private Medicine NuevoMedicamento(string nombre) => NuevoMedicamento(nombre, _usuario.Id);
+
+    private static Medicine NuevoMedicamento(string nombre, Guid userId) =>
+        new(nombre, "descripcion", "efectos", "advertencias", userId, null, null);
 
     [Fact]
     public async Task FindByIdAsync_ConGuidExistente_DevuelveLaEntidad()
@@ -56,6 +63,14 @@ public sealed class BaseRepositoryTests : IDisposable
 
         await new UnitOfWork(_context).CompleteAsync();
         Assert.Single(await _repositorio.ListAsync());
+    }
+
+    [Fact]
+    public async Task AddAsync_ConUnUsuarioInexistente_NoSeGuarda()
+    {
+        await _repositorio.AddAsync(NuevoMedicamento("Paracetamol", Guid.NewGuid()));
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => _context.SaveChangesAsync());
     }
 
     [Fact]

@@ -60,6 +60,8 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("UserId");
+
                     b.ToTable("Medicines");
                 });
 
@@ -88,7 +90,8 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Migrations
 
                     b.Property<string>("TypeRemember")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
 
@@ -119,15 +122,18 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Migrations
 
                     b.Property<string>("LastName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime>("RegisteredAt")
                         .HasColumnType("datetime2");
@@ -161,16 +167,29 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Migrations
 
                     b.Property<string>("Token")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Token")
+                        .IsUnique();
+
                     b.HasIndex("UserId");
 
                     b.ToTable("AuthUsersRefreshTokens");
+                });
+
+            modelBuilder.Entity("VisionCareCore.HealthCare.Domain.Model.Aggregates.Medicine", b =>
+                {
+                    b.HasOne("VisionCareCore.User.Domain.Model.Aggregates.AuthUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("VisionCareCore.HealthCare.Domain.Model.Entities.MedicineTime", b =>

@@ -42,12 +42,18 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Configuration
                 authUser.HasIndex(u => u.Email)
                     .IsUnique()
                     .HasDatabaseName("IX_AuthUser_Email");
-                authUser.Property(u => u.PasswordHash).IsRequired();
+                authUser.Property(u => u.PasswordHash).IsRequired().HasMaxLength(100);
+                authUser.Property(u => u.Name).IsRequired().HasMaxLength(100);
+                authUser.Property(u => u.LastName).IsRequired().HasMaxLength(100);
             });
             
             builder.Entity<AuthUserRefreshToken>(refreshToken =>
             {
                 refreshToken.HasKey(rt => rt.Id);
+
+                // SHA-256 en hexadecimal: siempre 64 caracteres. Es la clave de busqueda en cada renovacion
+                refreshToken.Property(rt => rt.Token).IsRequired().HasMaxLength(64);
+                refreshToken.HasIndex(rt => rt.Token).IsUnique();
 
                 refreshToken.HasOne(rt => rt.AuthUser)
                     .WithMany(u => u.RefreshTokens)
@@ -66,6 +72,11 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Configuration
                 medicine.Property(m => m.Instruccions).HasMaxLength(500);
                 medicine.Property(m => m.UserId).IsRequired();
                 medicine.Property(m => m.ExpirationDate);
+
+                medicine.HasOne<AuthUser>()
+                    .WithMany()
+                    .HasForeignKey(m => m.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             builder.Entity<MedicineTime>(mt =>
@@ -90,7 +101,8 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Configuration
 
                 mt.Property(x => x.TypeRemember)
                     .HasConversion<string>() 
-                    .IsRequired();
+                    .IsRequired()
+                    .HasMaxLength(20);
 
                 mt.HasOne(x => x.Medicine)
                     .WithMany(m => m.MedicineTimes)
