@@ -113,7 +113,7 @@ flowchart TB
 | DELETE | /api/medicine-time/{id} | Elimina un horario |
 | GET | /health | Estado de la API y de la base de datos |
 
-Todos los endpoints requieren un JWT valido, enviado en el header `Authorization: Bearer <token>` o en la cookie `AuthToken`, excepto `sign-up`, `sign-in`, `refresh-token` y `/health`. Sin token la API responde 401.
+Todos los endpoints requieren un JWT valido, enviado en el header `Authorization: Bearer <token>` o en la cookie `AuthToken`, excepto `sign-up`, `sign-in`, `refresh-token`, `sign-out` y `/health`. Sin token la API responde 401.
 
 Los errores no controlados responden 500 con un cuerpo ProblemDetails (`application/problem+json`) que solo incluye un titulo generico y el `traceId`; el detalle de la excepcion queda en el log del servidor. Al superar un limite de peticiones la respuesta es 429, tambien con ProblemDetails (ver [Rate limiting](#rate-limiting)).
 

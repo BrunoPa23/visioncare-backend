@@ -128,7 +128,9 @@ public class AuthenticationController(
         return Ok(new { message = "Token renovado exitosamente" });
     }
 
+    // Sin exigir un JWT vigente: basta la cookie del refresh token para poder revocarlo
     [HttpPost("sign-out")]
+    [AllowAnonymous]
     public async Task<IActionResult> Logout()
     {
         var refreshToken = Request.Cookies["RefreshToken"];

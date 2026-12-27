@@ -70,6 +70,20 @@ public class RefreshTokenTests(VisionCareApiFactory factory) : IClassFixture<Vis
         Assert.Equal(HttpStatusCode.OK, (await usuario.RefrescarAsync(original)).StatusCode);
     }
 
+    [Fact]
+    public async Task CerrarSesion_ConElJwtVencido_RevocaElRefreshToken()
+    {
+        var usuario = await SesionDePrueba.RegistrarAsync(factory);
+        var telefono = await usuario.IniciarSesionAsync();
+        var tablet = await usuario.IniciarSesionAsync();
+
+        // Solo viaja la cookie del refresh token, como cuando el JWT ya vencio
+        Assert.Equal(HttpStatusCode.OK, (await usuario.CerrarSesionAsync(telefono)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await usuario.RefrescarAsync(telefono)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await usuario.RefrescarAsync(tablet)).StatusCode);
+    }
+
     private static async Task<string> RotarAsync(SesionDePrueba usuario, string refreshToken)
     {
         var respuesta = await usuario.RefrescarAsync(refreshToken);
