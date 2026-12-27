@@ -6,6 +6,9 @@ namespace VisionCareCore.User.Domain.Repositories;
 public interface IAuthUserRefreshTokenRepository : IBaseRepository<AuthUserRefreshToken>
 {
     Task<AuthUserRefreshToken?> GetByTokenAsync(string token);
-    Task<AuthUserRefreshToken?> GetByUserIdAsync(Guid userId);
-    Task RevokeAsync(AuthUserRefreshToken refreshToken);
+
+    // Estas dos operaciones van directo a la base, sin esperar a CompleteAsync
+    Task RevokeAllAsync(Guid userId);
+
+    Task DeleteExpiredAsync(Guid userId);
 }

@@ -7,7 +7,7 @@ using VisionCareCore.User.Domain.Repositories;
 namespace VisionCareCore.User.Infrastructure.Persistence.EFC.Repositories;
 
 /// <summary>
-/// Repositorio de refresh tokens; AddAsync y UpdateAsync (que guardan al instante) vienen de BaseRepository.
+/// Repositorio de refresh tokens; el alta viene de BaseRepository.
 /// </summary>
 public class AuthUserRefreshTokenRepository(AppDbContext context)
     : BaseRepository<AuthUserRefreshToken>(context), IAuthUserRefreshTokenRepository
@@ -15,12 +15,13 @@ public class AuthUserRefreshTokenRepository(AppDbContext context)
     public async Task<AuthUserRefreshToken?> GetByTokenAsync(string token) =>
         await Context.AuthUsersRefreshTokens.FirstOrDefaultAsync(rt => rt.Token == token);
 
-    public async Task<AuthUserRefreshToken?> GetByUserIdAsync(Guid userId) =>
-        await Context.AuthUsersRefreshTokens.FirstOrDefaultAsync(rt => rt.UserId == userId);
+    public async Task RevokeAllAsync(Guid userId) =>
+        await Context.AuthUsersRefreshTokens
+            .Where(rt => rt.UserId == userId && !rt.IsRevoked)
+            .ExecuteUpdateAsync(cambios => cambios.SetProperty(rt => rt.IsRevoked, true));
 
-    public async Task RevokeAsync(AuthUserRefreshToken refreshToken)
-    {
-        refreshToken.IsRevoked = true;
-        await UpdateAsync(refreshToken);
-    }
+    public async Task DeleteExpiredAsync(Guid userId) =>
+        await Context.AuthUsersRefreshTokens
+            .Where(rt => rt.UserId == userId && rt.ExpiryDate < DateTime.UtcNow)
+            .ExecuteDeleteAsync();
 }

@@ -14,8 +14,6 @@ public interface IAuthUserRepository : IBaseRepository<AuthUser>
      */
     Task<AuthUser?> FindByEmailAsync(string email);
 
-    Task<AuthUser?> FindByRefreshTokenAsync(string refreshToken);
-
     /**
      * <summary>
      *     Check if a user exists by username

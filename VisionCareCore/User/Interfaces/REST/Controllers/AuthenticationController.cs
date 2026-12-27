@@ -2,12 +2,14 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using VisionCareCore.Shared.Infrastructure.Interfaces.ASP.Configuration.RateLimiting;
 using VisionCareCore.User.Application.Internal.OutboundServices;
 using VisionCareCore.User.Domain.Model.Aggregates;
 using VisionCareCore.User.Domain.Model.Commands;
 using VisionCareCore.User.Domain.Repositories;
 using VisionCareCore.User.Domain.Services;
+using VisionCareCore.User.Infrastructure.Tokens.JWT.Configurations;
 using VisionCareCore.User.Interfaces.REST.Resources;
 using VisionCareCore.User.Interfaces.REST.Transform;
 
@@ -20,7 +22,8 @@ namespace VisionCareCore.User.Interfaces.REST.Controllers;
 public class AuthenticationController(
     IAuthUserCommandService userCommandService,
     IAuthUserRepository authUserRepository,
-    ITokenService tokenService) : ControllerBase
+    ITokenService tokenService,
+    IOptions<TokenSettings> tokenSettings) : ControllerBase
 {
     [HttpPost("sign-in")]
     [AllowAnonymous]
@@ -28,36 +31,18 @@ public class AuthenticationController(
     public async Task<IActionResult> SignIn([FromBody] SignInResource signInResource)
     {
         var user = await authUserRepository.FindByEmailAsync(signInResource.Email);
-        if (user == null || !BCrypt.Net.BCrypt.Verify(signInResource.Password, user.PasswordHash))
+        // La misma respuesta para todos los casos: no revela si la cuenta existe o esta desactivada
+        if (user == null || !BCrypt.Net.BCrypt.Verify(signInResource.Password, user.PasswordHash) || !user.CanSignIn)
         {
             return Unauthorized(new { message = "Usuario o contraseña incorrectos" });
         }
-
-        //  if (!user.IsActive)
-        //  {
-        //      return Unauthorized(new { message = "Tu cuenta aún no ha sido activada." });
-        //  }
 
         var jwtToken = tokenService.GenerateToken(user);
         var refreshToken = tokenService.GenerateRefreshToken();
 
         await tokenService.StoreRefreshToken(user.Id, refreshToken);
 
-        Response.Cookies.Append("AuthToken", jwtToken, new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.None,
-            Expires = DateTime.UtcNow.AddMinutes(30)
-        });
-
-        Response.Cookies.Append("RefreshToken", refreshToken, new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.None,
-            Expires = DateTime.UtcNow.AddDays(7)
-        });
+        EscribirCookies(jwtToken, refreshToken);
 
         return Ok(new { message = "Inicio de sesión exitoso" });
     }
@@ -99,36 +84,24 @@ public class AuthenticationController(
         }
 
         var user = await authUserRepository.FindByIdAsync(userId.Value);
-        if (user == null)
+        if (user is null || !user.CanSignIn)
         {
-            return Unauthorized(new { message = "Usuario no encontrado" });
+            return Unauthorized(new { message = "Refresh token inválido o expirado" });
         }
 
         var newJwtToken = tokenService.GenerateToken(user);
         var newRefreshToken = tokenService.GenerateRefreshToken();
 
-        await tokenService.StoreRefreshToken(user.Id, newRefreshToken);
+        await tokenService.RotateRefreshToken(refreshToken, newRefreshToken);
 
-        Response.Cookies.Append("AuthToken", newJwtToken, new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.None,
-            Expires = DateTime.UtcNow.AddMinutes(30)
-        });
-
-        Response.Cookies.Append("RefreshToken", newRefreshToken, new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.None,
-            Expires = DateTime.UtcNow.AddDays(7)
-        });
+        EscribirCookies(newJwtToken, newRefreshToken);
 
         return Ok(new { message = "Token renovado exitosamente" });
     }
 
+    // Sin exigir un JWT vigente: basta la cookie del refresh token para poder revocarlo
     [HttpPost("sign-out")]
+    [AllowAnonymous]
     public async Task<IActionResult> Logout()
     {
         var refreshToken = Request.Cookies["RefreshToken"];
@@ -143,4 +116,19 @@ public class AuthenticationController(
 
         return Ok(new { message = "Logout exitoso" });
     }
+
+    private void EscribirCookies(string jwtToken, string refreshToken)
+    {
+        var ahora = DateTimeOffset.UtcNow;
+        Response.Cookies.Append("AuthToken", jwtToken, OpcionesDeCookie(ahora.AddMinutes(tokenSettings.Value.AccessTokenMinutes)));
+        Response.Cookies.Append("RefreshToken", refreshToken, OpcionesDeCookie(ahora.AddDays(tokenSettings.Value.RefreshTokenDays)));
+    }
+
+    private static CookieOptions OpcionesDeCookie(DateTimeOffset vence) => new()
+    {
+        HttpOnly = true,
+        Secure = true,
+        SameSite = SameSiteMode.None,
+        Expires = vence
+    };
 }

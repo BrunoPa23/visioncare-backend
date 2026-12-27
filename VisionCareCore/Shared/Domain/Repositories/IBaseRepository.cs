@@ -1,15 +1,13 @@
 ﻿namespace VisionCareCore.Shared.Domain.Repositories;
 
+/// <summary>
+/// Los repositorios solo registran los cambios; se guardan juntos con IUnitOfWork.CompleteAsync.
+/// </summary>
 public interface IBaseRepository<TEntity>
 {
     Task AddAsync(TEntity entity);
 
     Task<TEntity?> FindByIdAsync(Guid id);
-
-    Task UpdateAsync(TEntity entity);
-    Task AddSync(TEntity entity);
-
-    Task DeleteAsync(Guid id);
 
     void Update(TEntity entity);
 

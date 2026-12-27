@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using VisionCareCore.HealthCare.Domain.Model.Commands;
 using VisionCareCore.HealthCare.Domain.Queries;
 using VisionCareCore.HealthCare.Domain.Services;
 using VisionCareCore.HealthCare.Interfaces.Resources;
@@ -45,24 +46,12 @@ public class MedicineTimeController : ControllerBase
     {
         if (!await EsMedicamentoDelUsuario(request.MedicineId)) return NotFound();
 
-        // Eliminar todos los MedicineTime existentes para la medicina
-        var existing = await _queryService.GetAllByMedicineIdAsync(request.MedicineId);
-        foreach (var mt in existing)
-        {
-            await _commandService.SoftDelete(mt.Id);
-        }
+        // El MedicineId de cada horario se ignora: vale el del request, que es el que se verifico
+        await _commandService.Handle(new ReplaceMedicineTimesCommand(
+            request.MedicineId,
+            request.MedicineTimes.Select(CreateMedicineTimeTransform.ToCommand).ToList()));
 
-        // Crear los nuevos MedicineTime
-        foreach (var resource in request.MedicineTimes)
-        {
-            // Forzar el MedicineId correcto
-            resource.MedicineId = request.MedicineId;
-            var command = CreateMedicineTimeTransform.ToCommand(resource);
-            await _commandService.Handle(command);
-        }
-        var result = await _queryService.GetAllByMedicineIdAsync(request.MedicineId);
-        //devolver el nuevo
-        return Ok(result);
+        return Ok(await _queryService.GetAllByMedicineIdAsync(request.MedicineId));
     }
 
    

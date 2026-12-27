@@ -19,22 +19,40 @@ namespace VisionCareCore.HealthCare.Application.Internal.CommandServices
 
         public async Task<Guid> Handle(CreateMedicineTimeCommand command)
         {
-            var entity = new MedicineTime
-            {
-                Id = Guid.NewGuid(),
-                MedicineId = command.MedicineId,
-                TypeRemember = command.TypeRemember,
-                Day = command.Day,
-                Foods = command.Foods,
-                SpecificTime = command.SpecificTime,
-                Interval = command.Interval
-            };
+            var entity = NewMedicineTime(command.MedicineId, command);
 
             await _repository.AddAsync(entity);
             await _unitOfWork.CompleteAsync();
 
             return entity.Id;
         }
+
+        // Se borra y se crea con un solo guardado: si algo falla, quedan los horarios anteriores
+        public async Task Handle(ReplaceMedicineTimesCommand command)
+        {
+            foreach (var existing in await _repository.GetByMedicineIdAsync(command.MedicineId))
+            {
+                _repository.Remove(existing);
+            }
+
+            foreach (var item in command.MedicineTimes)
+            {
+                await _repository.AddAsync(NewMedicineTime(command.MedicineId, item));
+            }
+
+            await _unitOfWork.CompleteAsync();
+        }
+
+        private static MedicineTime NewMedicineTime(Guid medicineId, CreateMedicineTimeCommand command) => new()
+        {
+            Id = Guid.NewGuid(),
+            MedicineId = medicineId,
+            TypeRemember = command.TypeRemember,
+            Day = command.Day,
+            Foods = command.Foods,
+            SpecificTime = command.SpecificTime,
+            Interval = command.Interval
+        };
 
         public async Task SoftDelete(Guid id)
         {
