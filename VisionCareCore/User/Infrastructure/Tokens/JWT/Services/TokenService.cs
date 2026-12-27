@@ -16,6 +16,9 @@ namespace VisionCareCore.User.Infrastructure.Tokens.JWT.Services
 {
     public class TokenService : ITokenService
     {
+        // La app puede reintentar con el token viejo si la red se corto antes de recibir el nuevo
+        private static readonly TimeSpan ReuseGracePeriod = TimeSpan.FromSeconds(30);
+
         private readonly TokenSettings _tokenSettings;
         private readonly IAuthUserRefreshTokenRepository _refreshTokenRepository;
         private readonly AppDbContext _context; 
@@ -121,7 +124,8 @@ namespace VisionCareCore.User.Infrastructure.Tokens.JWT.Services
         }   
 
         /// <summary>
-        /// Validate Refresh Token
+        /// Validate Refresh Token. Using a token that was already rotated means that
+        /// somebody else has a copy, so every session of the user is revoked.
         /// </summary>
         public async Task<Guid?> ValidateRefreshToken(string refreshToken)
         {
@@ -142,6 +146,13 @@ namespace VisionCareCore.User.Infrastructure.Tokens.JWT.Services
             if (storedToken.ExpiryDate < DateTime.UtcNow)
             {
                 _logger.LogInformation("Refresh token expirado del usuario {UserId}", storedToken.UserId);
+                return null;
+            }
+
+            if (storedToken.RotatedAt is { } rotatedAt && DateTime.UtcNow - rotatedAt > ReuseGracePeriod)
+            {
+                _logger.LogWarning("Se reutilizo un refresh token ya rotado; se revocan las sesiones del usuario {UserId}", storedToken.UserId);
+                await _refreshTokenRepository.RevokeAllAsync(storedToken.UserId);
                 return null;
             }
 

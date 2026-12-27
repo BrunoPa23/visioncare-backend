@@ -23,10 +23,16 @@ public class AuthUserRefreshTokenRepository(AppDbContext context)
 
     public async Task ReplaceAsync(AuthUserRefreshToken usado, AuthUserRefreshToken nuevo)
     {
-        usado.IsRevoked = true;
+        // Se conserva la primera fecha para que el margen de reintento no se extienda
+        usado.RotatedAt ??= DateTime.UtcNow;
         Context.AuthUsersRefreshTokens.Add(nuevo);
         await Context.SaveChangesAsync();
     }
+
+    public async Task RevokeAllAsync(Guid userId) =>
+        await Context.AuthUsersRefreshTokens
+            .Where(rt => rt.UserId == userId && !rt.IsRevoked)
+            .ExecuteUpdateAsync(cambios => cambios.SetProperty(rt => rt.IsRevoked, true));
 
     public async Task DeleteExpiredAsync(Guid userId) =>
         await Context.AuthUsersRefreshTokens

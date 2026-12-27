@@ -8,8 +8,10 @@ public interface IAuthUserRefreshTokenRepository : IBaseRepository<AuthUserRefre
     Task<AuthUserRefreshToken?> GetByTokenAsync(string token);
     Task RevokeAsync(AuthUserRefreshToken refreshToken);
 
-    // Revoca el token usado y guarda su reemplazo en una sola operacion
+    // Marca el token usado como rotado y guarda su reemplazo en una sola operacion
     Task ReplaceAsync(AuthUserRefreshToken usado, AuthUserRefreshToken nuevo);
+
+    Task RevokeAllAsync(Guid userId);
 
     Task DeleteExpiredAsync(Guid userId);
 }

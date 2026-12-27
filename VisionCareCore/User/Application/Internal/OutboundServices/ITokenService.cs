@@ -32,7 +32,7 @@ public interface ITokenService
     Task StoreRefreshToken(Guid userId, string refreshToken);
 
     /// <summary>
-    /// Revoke the Refresh Token that was just used and store its replacement
+    /// Mark the Refresh Token that was just used as rotated and store its replacement
     /// </summary>
     /// <param name="usedRefreshToken">The valid refresh token sent by the client</param>
     /// <param name="newRefreshToken">The refresh token that replaces it</param>
@@ -40,7 +40,7 @@ public interface ITokenService
     Task RotateRefreshToken(string usedRefreshToken, string newRefreshToken);
 
     /// <summary>
-    /// Validate a Refresh Token
+    /// Validate a Refresh Token. If it was already rotated, all the user's tokens are revoked.
     /// </summary>
     /// <param name="refreshToken">The refresh token sent by the client</param>
     /// <returns>The owner's user ID if the token is valid, null otherwise</returns>
