@@ -60,6 +60,19 @@ public class PropiedadRecursosTests(VisionCareApiFactory factory) : IClassFixtur
         Assert.Equal(HttpStatusCode.NoContent, (await clienteA.DeleteAsync($"/api/medicine/{medicamentoA}")).StatusCode);
     }
 
+    [Theory]
+    [InlineData("12/2027", "2027-12-31")]
+    [InlineData("No encontrada", null)]
+    public async Task CrearMedicamento_ConElVencimientoQueLeyoLaApp_LoDevuelveComoFecha(string enviado, string? devuelto)
+    {
+        var (cliente, userId) = await ClienteAutenticado.CrearAsync(factory);
+
+        (await cliente.PostAsJsonAsync("/api/medicine", new { nombre = "Paracetamol", expirationDate = enviado })).EnsureSuccessStatusCode();
+
+        var lista = await cliente.GetFromJsonAsync<JsonElement>($"/api/medicine/user/{userId}");
+        Assert.Equal(devuelto, lista[0].GetProperty("expirationDate").GetString());
+    }
+
     [Fact]
     public async Task CrearMedicamento_ConUserIdAjenoEnElBody_QuedaDelUsuarioDelToken()
     {

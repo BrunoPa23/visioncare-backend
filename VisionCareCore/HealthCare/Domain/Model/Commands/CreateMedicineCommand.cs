@@ -7,5 +7,5 @@ public record CreateMedicineCommand(
     string? Warnings,
     Guid UserId,
     string? Instruccions,
-    string? ExpirationDate
+    DateOnly? ExpirationDate
 );

@@ -32,8 +32,8 @@ namespace VisionCareCore.Shared.Infrastructure.Persistence.EFC.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<string>("ExpirationDate")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<DateOnly?>("ExpirationDate")
+                        .HasColumnType("date");
 
                     b.Property<string>("Instruccions")
                         .HasMaxLength(500)

@@ -236,6 +236,7 @@ dotnet ef database update --project VisionCareCore
 - En otros entornos solo lo hace si `Database:AplicarMigraciones` es `true` (variable `Database__AplicarMigraciones`); si no, se aplican aparte con `dotnet ef database update` o con un script generado por `dotnet ef migrations script --idempotent`.
 - Una base creada antes con `EnsureCreated` no tiene la tabla `__EFMigrationsHistory`: hay que recrearla o registrar a mano la migracion `Inicial` en esa tabla.
 - `IndicesYLongitudes` agrega la clave foranea de `Medicines` a `AuthUsers`: si hay medicamentos de un usuario que no existe, la migracion falla sin cambiar nada y hay que corregir esas filas antes de repetirla.
+- `FechaDeVencimiento` convierte a fecha el texto que guardaba `Medicines.ExpirationDate` (`10/05/2027`, `12/2027`, `2027-05-10`); los textos que no son una fecha quedan en `NULL`.
 - Los tests de integracion usan SQLite en memoria y crean el esquema desde el modelo, sin migraciones.
 
 ## Tests
